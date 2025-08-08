@@ -272,26 +272,39 @@ public class JsonConverter {
         String valueAsString = value.getAsString();
         KeyValueProto.Builder builder = KeyValueProto.newBuilder().setKey(key);
         var bd = new BigDecimal(valueAsString);
-        if (bd.stripTrailingZeros().scale() <= 0 && !isSimpleDouble(valueAsString)) {
-            try {
-                return builder.setType(KeyValueType.LONG_V).setLongV(bd.longValueExact()).build();
-            } catch (ArithmeticException e) {
-                if (isTypeCastEnabled) {
+
+        if (isTypeCastEnabled) {
+            if (bd.stripTrailingZeros().scale() <= 0 && !isSimpleDouble(valueAsString)) {
+                try {
+                    return builder.setType(KeyValueType.LONG_V).setLongV(bd.longValueExact()).build();
+                } catch (ArithmeticException e) {
                     return builder.setType(KeyValueType.STRING_V).setStringV(bd.toPlainString()).build();
+                }
+            } else {
+                double dv = bd.doubleValue();
+                if (Double.isFinite(dv)) {
+                    return builder.setType(KeyValueType.DOUBLE_V).setDoubleV(dv).build();
                 } else {
-                    throw new JsonSyntaxException("Big integer values are not supported!");
+                    return builder.setType(KeyValueType.STRING_V).setStringV(bd.toPlainString()).build();
                 }
             }
         } else {
-            if (bd.scale() <= 16) {
-                return builder.setType(KeyValueType.DOUBLE_V).setDoubleV(bd.doubleValue()).build();
-            } else if (isTypeCastEnabled) {
-                return builder.setType(KeyValueType.STRING_V).setStringV(bd.toPlainString()).build();
+            // Attempt to process as Long only if it will preserve precision
+            if (bd.scale() <= 0 && bd.precision() > 15) {
+                try {
+                    return builder.setType(KeyValueType.LONG_V).setLongV(bd.longValueExact()).build();
+                } catch (ArithmeticException e) {
+                    // Fall through to process as double
+                }
+            }
+
+            double dv = bd.doubleValue();
+            if (Double.isFinite(dv)) {
+                return builder.setType(KeyValueType.DOUBLE_V).setDoubleV(dv).build();
             } else {
-                throw new JsonSyntaxException("Big integer values are not supported!");
+                throw new JsonSyntaxException("Number not valid double or long value!");
             }
         }
-
     }
 
     private static boolean isSimpleDouble(String valueAsString) {
@@ -307,26 +320,42 @@ public class JsonConverter {
         String valueAsString = value.getAsString();
         String key = valueEntry.getKey();
         var bd = new BigDecimal(valueAsString);
-        if (bd.stripTrailingZeros().scale() <= 0 && !isSimpleDouble(valueAsString)) {
-            try {
-                result.add(new LongDataEntry(key, bd.longValueExact()));
-            } catch (ArithmeticException e) {
-                if (isTypeCastEnabled) {
+
+        if (isTypeCastEnabled) {
+            if (bd.stripTrailingZeros().scale() <= 0 && !isSimpleDouble(valueAsString)) {
+                try {
+                    result.add(new LongDataEntry(key, bd.longValueExact()));
+                } catch (ArithmeticException e) {
                     result.add(new StringDataEntry(key, bd.toPlainString()));
+                }
+            } else {
+                double dv = bd.doubleValue();
+                if (Double.isFinite(dv)) {
+                    result.add(new DoubleDataEntry(key, bd.doubleValue()));
                 } else {
-                    throw new JsonSyntaxException("Big integer values are not supported!");
+                    result.add(new StringDataEntry(key, bd.toPlainString()));
                 }
             }
         } else {
-            if (bd.scale() <= 16) {
-                result.add(new DoubleDataEntry(key, bd.doubleValue()));
-            } else if (isTypeCastEnabled) {
-                result.add(new StringDataEntry(key, bd.toPlainString()));
+            // Attempt to process as Long only if it will preserve precision
+            if (bd.scale() <= 0 && bd.precision() > 15) {
+                try {
+                    result.add(new LongDataEntry(key, bd.longValueExact()));
+                    return;
+                } catch (ArithmeticException e) {
+                    // Fall through to process as double
+                }
+            }
+
+            double dv = bd.doubleValue();
+            if (Double.isFinite(dv)) {
+                result.add(new DoubleDataEntry(key, dv));
             } else {
-                throw new JsonSyntaxException("Big integer values are not supported!");
+                throw new JsonSyntaxException("Number not valid double or long value!");
             }
         }
     }
+
 
     public static JsonObject toJson(GetAttributeResponseMsg payload) {
         JsonObject result = new JsonObject();

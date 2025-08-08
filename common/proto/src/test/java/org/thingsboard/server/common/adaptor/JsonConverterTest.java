@@ -94,18 +94,73 @@ public class JsonConverterTest {
     }
 
     @Test
-    public void testParseBigDecimalOutOfLongRangeWithoutParsing() {
+    public void testParseBigDecimalOutOfDoubleMaxRangeWithoutCast() {
         JsonConverter.setTypeCastEnabled(false);
         Assertions.assertThrows(JsonSyntaxException.class, () -> {
-            JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 89701010051400054084}"), 0L);
+            JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 6.66e308}"), 0L);
         });
     }
 
     @Test
-    public void testParseBigDecimalOutOfLongRangeWithoutParsing2() {
+    public void testParseBigDecimalOutOfDoubleMinRangeWithoutCast() {
         JsonConverter.setTypeCastEnabled(false);
-        Assertions.assertThrows(JsonSyntaxException.class, () -> {
-            JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 9.9701010061400066E19}"), 0L);
-        });
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 1.337e-324}"), 0L);
+        Assertions.assertEquals(0d, result.get(0L).get(0).getDoubleValue().get(), 0.0);
+    }
+
+    @Test
+    public void testParseAsMaxLongWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 9223372036854775807}"), 0L);
+        Assertions.assertEquals(Long.MAX_VALUE, result.get(0L).get(0).getLongValue().get().longValue());
+    }
+
+    @Test
+    public void testParseEAsMaxLongWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 9.223372036854775807E18}"), 0L);
+        Assertions.assertEquals(Long.MAX_VALUE, result.get(0L).get(0).getLongValue().get().longValue());
+    }
+
+    @Test
+    public void testParseAsDoublePrecisionWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 9223372036854775808}"), 0L);
+        Assertions.assertEquals(9223372036854775808d, result.get(0L).get(0).getDoubleValue().get(), 0.0);
+    }
+
+    @Test
+    public void testParseAsMinLongWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": -9223372036854775808}"), 0L);
+        Assertions.assertEquals(Long.MIN_VALUE, result.get(0L).get(0).getLongValue().get().longValue());
+    }
+
+    @Test
+    public void testParseAsLongPrecisionWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 1000000000000000}"), 0L);
+        Assertions.assertEquals(1000000000000000L, result.get(0L).get(0).getLongValue().get(), 0.0);
+    }
+
+    @Test
+    public void testParseAsDoubleMaxPrecisionWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 999999999999999}"), 0L);
+        Assertions.assertEquals(999999999999999d, result.get(0L).get(0).getDoubleValue().get(), 0.0);
+    }
+
+    @Test
+    public void testParseAsDoubleMaxRangeWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 1.7976931348623157e+308}"), 0L);
+        Assertions.assertEquals(Double.MAX_VALUE, result.get(0L).get(0).getDoubleValue().get(), 0.0);
+    }
+
+    @Test
+    public void testParseAsDoubleMinRangeWithoutCast() {
+        JsonConverter.setTypeCastEnabled(false);
+        var result = JsonConverter.convertToTelemetry(JsonParser.parseString("{\"meterReadingDelta\": 4.9E-324}"), 0L);
+        Assertions.assertEquals(Double.MIN_VALUE, result.get(0L).get(0).getDoubleValue().get(), 0.0);
     }
 }
